@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+
+{% block title %}Your documents · EduTech{% endblock %}
+
+{% block content %}
+  <header class="page-heading d-flex flex-column flex-md-row align-items-md-end justify-content-between gap-3 mb-4">
+    <div>
+      <span class="eyebrow">Study materials</span>
+      <h1 class="h2 mt-2 mb-1">Your documents</h1>
+      <p class="text-secondary mb-0">Upload PDFs, review extracted text, and manage your private library.</p>
+    </div>
+    <div class="d-flex gap-2">
+      <a class="btn btn-outline-primary" href="{{ url_for('rag.search') }}">Search your library</a>
+      <a class="btn btn-outline-primary" href="{{ url_for('dashboard.index') }}">Dashboard</a>
+    </div>
+  </header>
+
+  <section class="surface-card upload-card mb-4" aria-labelledby="upload-heading">
+    <div class="section-heading">
+      <div>
+        <span class="eyebrow">Add study material</span>
+        <h2 class="h4 mt-2 mb-0" id="upload-heading">Upload a PDF</h2>
+      </div>
+      <span class="file-type-pill">PDF · up to {{ max_upload_mb }} MB</span>
+    </div>
+    <form method="post" enctype="multipart/form-data" data-loading-form data-upload-form
+          data-max-bytes="{{ max_upload_mb * 1024 * 1024 }}" class="upload-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label class="pdf-dropzone mb-3" for="pdf-file" data-pdf-dropzone>
+        <span class="pdf-dropzone-icon" aria-hidden="true">↑</span>
+        <span class="fw-semibold">Drop a PDF here, or choose a file below</span>
+        <span class="text-secondary small">Your PDF stays private to your account.</span>
+      </label>
+      <div class="row g-2 align-items-end">
+        <div class="col-12 col-lg">
+          <label class="form-label fw-semibold" for="pdf-file">Choose a textbook or lecture note</label>
+          <input class="form-control form-control-lg" id="pdf-file" name="pdf_file" type="file"
+                 accept=".pdf,application/pdf" aria-describedby="pdf-help pdf-selection" required>
+        </div>
+        <div class="col-12 col-lg-auto">
+          <button class="btn btn-primary btn-lg w-100" type="submit" data-loading-text="Uploading and processing…">
+            Upload and process
+          </button>
+        </div>
+      </div>
+      <p class="form-text mt-2 mb-1" id="pdf-selection" data-pdf-selection aria-live="polite">No file selected.</p>
+      <p class="form-text mb-0" id="pdf-help">PDF only · Maximum {{ max_upload_mb }} MB. Scanned PDFs need OCR before text can be extracted.</p>
+      <div class="upload-progress mt-3" data-upload-progress hidden>
+        <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+          <span class="small fw-semibold" data-upload-status role="status" aria-live="polite">Preparing upload…</span>
+          <span class="small text-secondary" data-upload-percent></span>
+        </div>
+        <div class="progress" role="progressbar" aria-label="PDF upload progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <div class="progress-bar" data-upload-bar></div>
+        </div>
+      </div>
+    </form>
+  </section>
+
+  <section aria-labelledby="library-heading">
+    <div class="section-heading mb-3">
+      <div>
+        <span class="eyebrow">Private to your account</span>
+        <h2 class="h4 mt-2 mb-0" id="library-heading">Library <span class="text-secondary fs-6">({{ documents|length }})</span></h2>
+      </div>
+    </div>
+
+    {% if documents %}
+      <div class="document-list">
+        {% for document in documents %}
+          <article class="surface-card document-card">
+            <div class="document-card-main">
+              <div class="document-icon" aria-hidden="true">PDF</div>
+              <div class="document-copy">
+                <h3 class="h6 mb-1">{{ document.original_filename }}</h3>
+                {% if document.document_title and document.document_title != document.original_filename %}
+                  <p class="document-subtitle mb-1">{{ document.document_title }}</p>
+                {% endif %}
+                <p class="document-meta mb-0">
+                  Uploaded {{ document.upload_date.strftime('%b %d, %Y at %I:%M %p') }}
+                  {% if document.file_size is not none %} · {{ document.file_size|filesizeformat }}{% endif %}
+                  {% if document.page_count is not none %} · {{ document.page_count }} pages{% endif %}
+                  · {{ chunk_counts.get(document.id, 0) }} chunks
+                </p>
+                {% if document.processing_status == 'failed' and document.processing_error %}
+                  <p class="document-error mb-0 mt-2">{{ document.processing_error }}</p>
+                {% endif %}
+                {% if document.processing_status == 'completed' %}
+                  <p class="document-meta mb-0 mt-1">
+                    Search index: {{ document.indexing_status|title }}
+                    {% if document.indexing_error %} · {{ document.indexing_error }}{% endif %}
+                  </p>
+                {% endif %}
+              </div>
+            </div>
+            <div class="document-card-actions">
+              <span class="badge status-badge status-{{ document.processing_status }}">{{ document.processing_status|title }}</span>
+              {% if document.processing_status == 'completed' %}
+                <a class="btn btn-sm btn-outline-primary" href="{{ url_for('documents.preview', document_id=document.id) }}">Preview text</a>
+                  {% if document.indexing_status != 'completed' %}
+                  <form method="post" action="{{ url_for('documents.index_for_search', document_id=document.id) }}" data-loading-form>
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button class="btn btn-sm btn-primary" type="submit" data-loading-text="Indexing…">
+                      {{ 'Retry indexing' if document.indexing_status == 'failed' else 'Index for search' }}
+                    </button>
+                  </form>
+                {% endif %}
+              {% endif %}
+              <form method="post" action="{{ url_for('documents.delete', document_id=document.id) }}" data-loading-form data-confirm-submit="Delete {{ document.original_filename }} and its extracted text?">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="btn btn-sm btn-outline-danger" type="submit" data-loading-text="Deleting…">Delete</button>
+              </form>
+            </div>
+          </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="surface-card empty-state document-empty-state">
+        <span class="empty-state-mark" aria-hidden="true">PDF</span>
+        <h3 class="h5">Your document library is empty</h3>
+        <p class="mb-0">Upload a PDF above. Its page text and chunks will appear here after processing.</p>
+      </div>
+    {% endif %}
+  </section>
+{% endblock %}

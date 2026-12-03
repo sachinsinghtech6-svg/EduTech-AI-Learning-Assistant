@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+
+{% block title %}AI Study Assistant | EduTech{% endblock %}
+
+{% block head %}
+  <meta name="description" content="Ask questions about your course PDFs and reopen your saved study conversations.">
+  <script defer src="{{ url_for('static', filename='js/chat.js') }}"></script>
+{% endblock %}
+
+{% block content %}
+  <section class="chat-workspace" data-chat-root
+           data-active-conversation="{{ active_conversation_id or '' }}"
+           data-chat-url="{{ url_for('chat.index') }}"
+           data-create-url="{{ url_for('chat_api.create_conversation_turn') }}"
+           data-conversations-url="{{ url_for('chat_api.list_conversations') }}"
+           data-conversation-base="{{ url_for('chat_api.list_conversations') }}/"
+           data-csrf-url="{{ url_for('chat_api.csrf_token') }}"
+           data-documents-url="{{ documents_url }}"
+           data-preview-base="{{ documents_url }}"
+           data-login-url="{{ login_url }}"
+           data-max-question-chars="{{ max_question_chars }}"
+           data-processed-documents="{{ processed_document_count }}">
+    <header class="chat-page-heading">
+      <div>
+        <span class="eyebrow">Your private study workspace</span>
+        <h1 class="h2 mt-2 mb-1">AI Study Assistant</h1>
+        <p class="text-secondary mb-0">Ask about your course PDFs and explore the source passages behind each answer.</p>
+      </div>
+      <div class="chat-heading-actions">
+        <button class="btn btn-outline-primary d-md-none" type="button" data-history-toggle
+                aria-controls="chatHistory" aria-expanded="false">Conversation history</button>
+        <a class="btn btn-outline-primary d-none d-md-inline-flex" href="{{ url_for('documents.index') }}">Your documents</a>
+      </div>
+    </header>
+
+    <div class="chat-layout">
+      <aside class="chat-sidebar" id="chatHistory" aria-label="Conversation history">
+        <div class="chat-sidebar-heading">
+          <div>
+            <span class="eyebrow">Study sessions</span>
+            <h2 class="h5 mt-1 mb-0">Your conversations</h2>
+          </div>
+          <button class="btn btn-sm btn-primary" type="button" data-new-chat>New chat</button>
+        </div>
+        <p class="chat-list-status" data-conversation-status role="status" aria-live="polite">Loading conversations…</p>
+        <nav class="conversation-list" data-conversation-list aria-label="Saved conversations"></nav>
+        <a class="chat-sidebar-documents" href="{{ url_for('documents.index') }}">
+          <span class="chat-sidebar-document-icon" aria-hidden="true">PDF</span>
+          <span><strong>Manage documents</strong><small>Upload or preview course material</small></span>
+          <span aria-hidden="true">›</span>
+        </a>
+      </aside>
+
+      <section class="chat-panel" aria-label="Study conversation">
+        <div class="chat-context-banner" data-context-banner>
+          {% if processed_document_count %}
+            <span class="context-indicator" aria-hidden="true"></span>
+            <span>Answers search your {{ processed_document_count }} processed PDF{{ '' if processed_document_count == 1 else 's' }} for supporting passages.</span>
+          {% else %}
+            <span class="context-indicator context-indicator-muted" aria-hidden="true"></span>
+            <span>No processed PDFs yet. <a href="{{ url_for('documents.index') }}">Add study materials</a> to get document-grounded answers.</span>
+          {% endif %}
+        </div>
+
+        <div class="chat-alert" data-chat-alert role="alert" hidden></div>
+
+        <div class="chat-messages" id="chatMessages" data-chat-messages role="log"
+             aria-live="polite" aria-relevant="additions text" aria-label="Conversation messages" tabindex="0">
+          <div class="chat-empty-state" data-chat-empty>
+            <div class="chat-empty-icon" aria-hidden="true">✦</div>
+            <p class="eyebrow mb-2">A question is a good place to start</p>
+            <h2 class="h4">What would you like to understand?</h2>
+            <p class="mb-0">Ask about an idea from your uploaded notes. EduTech will show the passages it uses.</p>
+          </div>
+        </div>
+
+        <div class="chat-response-status" data-generation-status role="status" aria-live="polite" hidden>
+          <span class="typing-indicator" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span>Searching your study materials and preparing an answer…</span>
+        </div>
+
+        <form class="chat-composer" data-chat-form>
+          <label class="form-label fw-semibold" for="chat-question">Ask a question</label>
+          <textarea class="form-control" id="chat-question" name="question" rows="3"
+                    maxlength="{{ max_question_chars }}" required
+                    placeholder="Ask about a concept, process, or passage in your PDFs…"
+                    aria-describedby="chat-input-help chat-input-error" data-question-input></textarea>
+          <div class="chat-composer-footer">
+            <div>
+              <p class="form-text mb-0" id="chat-input-help">Enter to send · Shift + Enter for a new line</p>
+              <p class="chat-input-error mb-0" id="chat-input-error" data-input-error role="alert" hidden></p>
+            </div>
+            <div class="chat-send-group">
+              <span class="chat-character-count" data-character-count aria-live="off">0 / {{ max_question_chars }}</span>
+              <button class="btn btn-primary" type="submit" data-send-button disabled>
+                <span>Send</span><span class="send-arrow" aria-hidden="true">↑</span>
+              </button>
+            </div>
+          </div>
+        </form>
+      </section>
+    </div>
+  </section>
+{% endblock %}

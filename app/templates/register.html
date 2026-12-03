@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+
+{% block title %}Create account | EduTech{% endblock %}
+
+{% block content %}
+  <section class="auth-layout">
+    <div class="auth-intro">
+      <span class="eyebrow">Your study space starts here</span>
+      <h1 class="display-6 fw-bold mt-3">Create your student account</h1>
+      <p class="text-secondary">One account for your documents, notes, and future study conversations.</p>
+    </div>
+    <div class="surface-card auth-card">
+      <form method="post" action="{{ url_for('auth.register') }}" data-loading-form>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        {% if next_target %}<input type="hidden" name="next" value="{{ next_target }}">{% endif %}
+
+        <div class="mb-3">
+          <label class="form-label" for="full_name">Full name</label>
+          <input class="form-control form-control-lg" id="full_name" name="full_name"
+                 type="text" autocomplete="name" maxlength="120" required
+                 value="{{ form_values.full_name }}">
+        </div>
+        <div class="mb-3">
+          <label class="form-label" for="email">Email address</label>
+          <input class="form-control form-control-lg" id="email" name="email"
+                 type="email" autocomplete="email" maxlength="255" required
+                 value="{{ form_values.email }}">
+        </div>
+        <div class="mb-3">
+          <label class="form-label" for="password">Password</label>
+          <div class="input-group input-group-lg">
+            <input class="form-control" id="password" name="password" type="password"
+                   autocomplete="new-password" minlength="8" maxlength="128" required>
+            <button class="btn btn-outline-secondary" type="button"
+                    data-toggle-password="#password" aria-pressed="false">Show</button>
+          </div>
+          <div class="form-text">Use at least 8 characters.</div>
+        </div>
+        <div class="mb-4">
+          <label class="form-label" for="confirm_password">Confirm password</label>
+          <div class="input-group input-group-lg">
+            <input class="form-control" id="confirm_password" name="confirm_password"
+                   type="password" autocomplete="new-password" minlength="8"
+                   maxlength="128" required>
+            <button class="btn btn-outline-secondary" type="button"
+                    data-toggle-password="#confirm_password" aria-pressed="false">Show</button>
+          </div>
+        </div>
+        <button class="btn btn-primary btn-lg w-100" type="submit" data-loading-text="Creating account…">
+          Create account
+        </button>
+      </form>
+      <p class="text-center text-secondary mt-4 mb-0">
+        Already registered? <a href="{{ url_for('auth.login') }}{% if next_target %}?next={{ next_target|urlencode }}{% endif %}">Log in</a>
+      </p>
+    </div>
+  </section>
+{% endblock %}

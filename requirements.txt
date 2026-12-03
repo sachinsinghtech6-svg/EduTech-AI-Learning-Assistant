@@ -1,0 +1,23 @@
+# Flask application and database
+Flask>=3.1,<4.0
+Flask-Login>=0.6.3,<1.0
+Flask-SQLAlchemy>=3.1.1,<4.0
+Flask-WTF>=1.2.2,<2.0
+python-dotenv>=1.0,<2.0
+streamlit>=1.40,<2.0
+gunicorn>=22,<24
+
+# PDF upload, extraction, and page-aware chunking
+PyMuPDF>=1.24,<2.0
+langchain-text-splitters>=0.3,<2.0
+
+# Embeddings and cosine vector search
+numpy>=1.26,<3.0
+sentence-transformers>=3.3,<7.0
+faiss-cpu>=1.8.0,<2.0
+
+# Groq Python SDK for Phase 4 RAG generation
+groq>=1.0,<2.0
+
+# Development and tests
+pytest>=8.3,<10.0

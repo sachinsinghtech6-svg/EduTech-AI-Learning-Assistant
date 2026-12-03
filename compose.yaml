@@ -1,0 +1,53 @@
+services:
+  web:
+    build: .
+    init: true
+    environment:
+      APP_ENV: ${APP_ENV:-production}
+      SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env or the environment}
+      DATABASE_URL: sqlite:////data/edutech.sqlite3
+      PRIVATE_UPLOAD_FOLDER: /data/private_uploads
+      FAISS_INDEX_DIR: /data/faiss_indexes
+      EMBEDDING_CACHE_DIR: /data/model_cache
+      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-true}
+      TRUST_PROXY_HEADERS: ${TRUST_PROXY_HEADERS:-false}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_MODEL: ${GROQ_MODEL:-llama-3.3-70b-versatile}
+      MAX_UPLOAD_SIZE_MB: ${MAX_UPLOAD_SIZE_MB:-15}
+      MAX_PDF_PAGES: ${MAX_PDF_PAGES:-500}
+      PDF_CHUNK_SIZE: ${PDF_CHUNK_SIZE:-3000}
+      PDF_CHUNK_OVERLAP: ${PDF_CHUNK_OVERLAP:-300}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-sentence-transformers/all-MiniLM-L6-v2}
+      EMBEDDING_BATCH_SIZE: ${EMBEDDING_BATCH_SIZE:-32}
+      FAISS_TOP_K: ${FAISS_TOP_K:-5}
+      RAG_TOP_K: ${RAG_TOP_K:-5}
+      RAG_MAX_CONTEXT_TOKENS: ${RAG_MAX_CONTEXT_TOKENS:-12000}
+      RAG_MAX_COMPLETION_TOKENS: ${RAG_MAX_COMPLETION_TOKENS:-2048}
+      CHAT_MAX_QUESTIONS_PER_DAY: ${CHAT_MAX_QUESTIONS_PER_DAY:-100}
+      EVALUATION_ADMIN_EMAILS: ${EVALUATION_ADMIN_EMAILS:-}
+      EVALUATION_CORPUS_USER_ID: ${EVALUATION_CORPUS_USER_ID:-}
+      EVALUATION_MAX_QUESTIONS: ${EVALUATION_MAX_QUESTIONS:-30}
+      EVALUATION_DELAY_SECONDS: ${EVALUATION_DELAY_SECONDS:-1.0}
+      EVALUATION_BASELINE_TEMPERATURE: ${EVALUATION_BASELINE_TEMPERATURE:-0.2}
+      EVALUATION_GENERATION_TOKENS: ${EVALUATION_GENERATION_TOKENS:-512}
+      PORT: 8000
+      GUNICORN_WORKERS: 1
+      GUNICORN_THREADS: 4
+    ports:
+      - "${HOST_PORT:-8000}:8000"
+    volumes:
+      - edutech-data:/data
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=3).read()"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+volumes:
+  edutech-data:
+    name: ${EDUTECH_VOLUME_NAME:-edutech-data}

@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+
+{% macro score_select(name, label, value, result_id) -%}
+  <label class="form-label small fw-semibold" for="{{ name }}-{{ result_id }}">{{ label }}</label>
+  <select class="form-select form-select-sm" id="{{ name }}-{{ result_id }}" name="{{ name }}">
+    <option value=""{% if value is none %} selected{% endif %}>Not scored</option>
+    {% for score in range(1, 6) %}<option value="{{ score }}"{% if value == score %} selected{% endif %}>{{ score }}</option>{% endfor %}
+  </select>
+{%- endmacro %}
+
+{% block title %}Evaluation Run #{{ run.id }} | EduTech{% endblock %}
+
+{% block content %}
+  <header class="research-heading mb-4">
+    <div>
+      <a class="small" href="{{ url_for('research.dashboard', run_id=run.id) }}">← Research dashboard</a>
+      <span class="eyebrow d-block mt-3">Question-level inspection</span>
+      <h1 class="h2 mt-2 mb-1">Run #{{ run.id }} · {{ run.dataset_version }}</h1>
+      <p class="text-secondary mb-0">{{ run.model_identifier }} · {{ run.completed_questions }} / {{ run.total_questions }} paired questions complete · {{ run.status|title }}</p>
+    </div>
+    <div class="research-export-actions">
+      <a class="btn btn-outline-primary" href="{{ url_for('research.export_csv', run_id=run.id) }}">Export CSV</a>
+      <a class="btn btn-primary" href="{{ url_for('research.export_summary', run_id=run.id) }}">Download summary</a>
+    </div>
+  </header>
+
+  <details class="surface-card research-rubric mb-4">
+    <summary class="fw-semibold">Human scoring rubric</summary>
+    <div class="row g-3 mt-1">
+      <div class="col-12 col-md-6"><strong>Correctness</strong><p>1 = incorrect; 2 = mostly incorrect; 3 = partly correct with material errors; 4 = largely correct with minor issues; 5 = correct against the verified reference.</p></div>
+      <div class="col-12 col-md-6"><strong>Relevance</strong><p>1 = does not answer the question; 2 = mostly off-topic; 3 = partly addresses it; 4 = addresses it with minor digressions; 5 = directly answers the question.</p></div>
+      <div class="col-12 col-md-6"><strong>Completeness</strong><p>1 = omits nearly all required points; 2 = major omissions; 3 = covers some key points; 4 = covers nearly all; 5 = covers the key information in the reference.</p></div>
+      <div class="col-12 col-md-6"><strong>Groundedness / citation support</strong><p>For RAG only: 1 = unsupported; 2 = weak support; 3 = mixed; 4 = mostly supported; 5 = claims and cited passages align. These are human judgments, not automatic fact checks.</p></div>
+      <div class="col-12"><strong>Unsupported factual claims</strong><p class="mb-0">Count claims that lack support from the verified reference material, then enter the total factual claims assessed. The rate is pooled unsupported claims divided by pooled assessed claims. Apply the same definition to both conditions.</p></div>
+    </div>
+  </details>
+
+  {% if questions %}
+    <div class="evaluation-question-list">
+      {% for item in questions %}
+        {% set baseline = item.baseline %}{% set rag = item.rag %}
+        {% set reference = baseline if baseline else rag %}
+        <article class="surface-card evaluation-question-card" id="question-{{ item.question_id }}">
+          <header class="evaluation-question-heading">
+            <div>
+              <span class="eyebrow">{{ item.question_id }} · {{ reference.topic|title }} · {{ reference.category|title }}</span>
+              <h2 class="h5 mt-2 mb-2">{{ reference.question }}</h2>
+              <span class="badge text-bg-light">Expected evidence: {{ reference.answerability|title }}</span>
+            </div>
+          </header>
+          <details class="reference-answer">
+            <summary>Verified reference answer and sources</summary>
+            <div class="reference-answer-text">{{ reference.reference_answer }}</div>
+            {% if reference.reference_sources %}
+              <ul class="small mb-0">{% for source in reference.reference_sources %}<li>{{ source.document_filename }} · pages {{ source.page_start }}–{{ source.page_end }}</li>{% endfor %}</ul>
+            {% else %}<p class="small text-secondary mb-0">No supporting page reference; this item is marked unanswerable in the validated dataset.</p>{% endif %}
+          </details>
+
+          <div class="row g-3 mt-1">
+            {% for result, label in [(baseline, 'Baseline LLM · no retrieved context'), (rag, 'RAG-enhanced LLM')] %}
+              <div class="col-12 col-xl-6">
+                {% if result %}
+                  <section class="evaluation-answer-panel h-100" aria-label="{{ label }} result">
+                    <div class="evaluation-answer-topline">
+                      <h3 class="h6 mb-0">{{ label }}</h3>
+                      <span class="badge research-status research-status-{{ result.status }}">{{ result.status|title }}</span>
+                    </div>
+                    {% if result.status == 'failed' %}
+                      <div class="evaluation-error" role="status"><strong>{{ result.error_code or 'request_failed' }}</strong><p class="mb-0">{{ result.error_message or 'Request failed.' }}</p></div>
+                    {% else %}
+                      <div class="evaluation-generated-answer">{{ result.generated_answer }}</div>
+                      {% if result.condition == 'rag' %}
+                        <div class="evaluation-citation-status">
+                          Identifier check:
+                          {% if result.citation_identifier_valid is none %}N/A{% elif result.citation_identifier_valid %}<span class="text-success">Valid</span>{% else %}<span class="text-danger">Invalid</span>{% endif %}
+                          <span class="text-secondary">· semantic support requires human review</span>
+                        </div>
+                        {% if result.citations %}
+                          <h4 class="evaluation-subheading">Citations in answer</h4>
+                          {% for citation in result.citations %}
+                            <details class="evaluation-source">
+                              <summary>{{ citation.source_id }} · {{ citation.filename }} · page {{ citation.page }}</summary>
+                              <blockquote>{{ citation.excerpt }}</blockquote>
+                            </details>
+                          {% endfor %}
+                        {% else %}<p class="small text-secondary">No verified citations were emitted.</p>{% endif %}
+                        {% if result.retrieved_sources %}
+                          <details class="evaluation-source-list"><summary>Retrieved passages ({{ result.retrieved_sources|length }})</summary>
+                            {% for source in result.retrieved_sources %}<div class="retrieved-passage"><strong>{{ source.filename }} · pages {{ source.page_start }}–{{ source.page_end }} · similarity {{ '%.3f'|format(source.cosine_similarity) }}</strong><p class="mb-0">{{ source.passage }}</p></div>{% endfor %}
+                          </details>
+                        {% endif %}
+                      {% endif %}
+                    {% endif %}
+
+                    <dl class="evaluation-measurements">
+                      <div><dt>Response</dt><dd>{{ '%.1f ms'|format(result.response_latency_ms) if result.response_latency_ms is not none else 'Unavailable' }}</dd></div>
+                      {% if result.condition == 'rag' %}<div><dt>Retrieval</dt><dd>{{ '%.1f ms'|format(result.retrieval_latency_ms) if result.retrieval_latency_ms is not none else 'Unavailable' }}</dd></div>{% endif %}
+                      <div><dt>Generation</dt><dd>{{ '%.1f ms'|format(result.generation_latency_ms) if result.generation_latency_ms is not none else 'Unavailable' }}</dd></div>
+                      <div><dt>Tokens in / out</dt><dd>{% if result.input_tokens is not none or result.output_tokens is not none %}{{ result.input_tokens if result.input_tokens is not none else 'N/A' }} / {{ result.output_tokens if result.output_tokens is not none else 'N/A' }}{% else %}Unavailable{% endif %}</dd></div>
+                      <div><dt>Cost</dt><dd>{{ '%.6f'|format(result.estimated_cost) if result.estimated_cost is not none else 'Unavailable' }}</dd></div>
+                    </dl>
+
+                    {% if result.status == 'completed' %}
+                      <form class="evaluation-review-form" method="post" action="{{ url_for('research.review_result', result_id=result.id) }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <h4 class="evaluation-subheading">Human review</h4>
+                        <div class="row g-2">
+                          <div class="col-6">{{ score_select('correctness_score', 'Correctness · 1–5', result.correctness_score, result.id) }}</div>
+                          <div class="col-6">{{ score_select('relevance_score', 'Relevance · 1–5', result.relevance_score, result.id) }}</div>
+                          <div class="col-6">{{ score_select('completeness_score', 'Completeness · 1–5', result.completeness_score, result.id) }}</div>
+                          {% if result.condition == 'rag' %}
+                            <div class="col-6">{{ score_select('groundedness_score', 'Context groundedness · 1–5', result.groundedness_score, result.id) }}</div>
+                            <div class="col-6">{{ score_select('citation_support_score', 'Citation support · 1–5', result.citation_support_score, result.id) }}</div>
+                          {% endif %}
+                          <div class="col-6"><label class="form-label small fw-semibold" for="unsupported-{{ result.id }}">Unsupported claims</label><input class="form-control form-control-sm" id="unsupported-{{ result.id }}" name="unsupported_claim_count" type="number" min="0" step="1" value="{{ result.unsupported_claim_count if result.unsupported_claim_count is not none else '' }}"></div>
+                          <div class="col-6"><label class="form-label small fw-semibold" for="total-{{ result.id }}">Total claims assessed</label><input class="form-control form-control-sm" id="total-{{ result.id }}" name="total_claim_count" type="number" min="0" step="1" value="{{ result.total_claim_count if result.total_claim_count is not none else '' }}"></div>
+                          <div class="col-12"><label class="form-label small fw-semibold" for="review-notes-{{ result.id }}">Review notes</label><textarea class="form-control form-control-sm" id="review-notes-{{ result.id }}" name="review_notes" rows="2" maxlength="3000">{{ result.review_notes or '' }}</textarea></div>
+                        </div>
+                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3">
+                          <small class="text-secondary">{% if result.score_source == 'human' %}Reviewed{% if result.reviewer %} by {{ result.reviewer.email }}{% endif %}{% else %}Not yet human reviewed{% endif %}</small>
+                          <button class="btn btn-sm btn-outline-primary" type="submit">Save human review</button>
+                        </div>
+                      </form>
+                    {% endif %}
+                  </section>
+                {% else %}
+                  <section class="evaluation-answer-panel evaluation-missing-result h-100"><h3 class="h6">{{ label }}</h3><p class="mb-0">No result record was saved for this condition.</p></section>
+                {% endif %}
+              </div>
+            {% endfor %}
+          </div>
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <section class="surface-card empty-state"><h2 class="h4">No question results recorded</h2><p class="mb-0">This run has no saved condition results yet.</p></section>
+  {% endif %}
+{% endblock %}

@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+
+{% block title %}{{ title }} | EduTech{% endblock %}
+
+{% block content %}
+  <section class="surface-card placeholder-page">
+    <span class="eyebrow">Coming in a later phase</span>
+    <h1 class="display-6 fw-bold mt-3">{{ title }}</h1>
+    <p class="lead text-secondary">{{ description }}</p>
+    <a class="btn btn-primary" href="{{ url_for(back_url) }}">Back to dashboard</a>
+  </section>
+{% endblock %}

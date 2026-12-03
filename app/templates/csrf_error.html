@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+
+{% block title %}Form expired | EduTech{% endblock %}
+
+{% block content %}
+  <section class="surface-card placeholder-page">
+    <span class="eyebrow">Security check</span>
+    <h1 class="h2 fw-bold mt-3">Please refresh this page.</h1>
+    <p class="text-secondary">This form has expired or could not be verified. Reload it and try again.</p>
+    <a class="btn btn-primary" href="{{ url_for('main.index') }}">Return to EduTech</a>
+  </section>
+{% endblock %}

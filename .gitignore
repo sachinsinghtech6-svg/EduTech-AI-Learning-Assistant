@@ -1,0 +1,36 @@
+# Secrets and local environment
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+
+# Python environments, bytecode, and test output
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Flask instance data and generated databases
+instance/
+instance-data/
+backups/
+*.db
+*.sqlite
+*.sqlite3
+
+# Private uploads, vector indexes, and model artifacts/caches
+uploads/
+private_uploads/
+data/uploads/
+faiss_index/
+vector_store/
+model_cache/
+/model_artifacts/
+/artifacts/
+.cache/
+hf_cache/

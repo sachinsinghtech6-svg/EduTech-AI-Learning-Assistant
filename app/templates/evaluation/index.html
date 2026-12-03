@@ -1,0 +1,174 @@
+{% extends "base.html" %}
+
+{% block title %}Research Evaluation | EduTech{% endblock %}
+
+{% block head %}
+  {% if selected_run %}
+    <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+    <script defer src="{{ url_for('static', filename='js/evaluation.js') }}"></script>
+  {% endif %}
+{% endblock %}
+
+{% block content %}
+  <header class="research-heading mb-4">
+    <div>
+      <span class="eyebrow">Comparative analytics</span>
+      <h1 class="h2 mt-2 mb-1">Research evaluation</h1>
+      <p class="text-secondary mb-0">Inspect paired baseline and RAG results from saved, verified runs.</p>
+    </div>
+    {% if selected_run %}
+      <div class="research-export-actions">
+        <a class="btn btn-outline-primary" href="{{ url_for('research.export_csv', run_id=selected_run.id) }}">Export CSV</a>
+        <a class="btn btn-primary" href="{{ url_for('research.export_summary', run_id=selected_run.id) }}">Download summary</a>
+      </div>
+    {% endif %}
+  </header>
+
+  {% if dataset_template and dataset_template.status == 'draft' %}
+    <div class="alert alert-warning" role="status">
+      <strong>Dataset template only.</strong> {{ dataset_template.questions|length }} illustrative questions are not verified against a reference PDF. No result or chart is generated from them. Prepare and validate your own dataset before running an experiment.
+    </div>
+  {% endif %}
+
+  {% if runs %}
+    <form class="surface-card research-run-selector mb-4" method="get" action="{{ url_for('research.dashboard') }}">
+      <label class="form-label fw-semibold" for="research-run">Evaluation run</label>
+      <div class="input-group">
+        <select class="form-select" id="research-run" name="run_id">
+          {% for run in runs %}
+            <option value="{{ run.id }}"{% if selected_run and selected_run.id == run.id %} selected{% endif %}>
+              #{{ run.id }} · {{ run.dataset_version }} · {{ run.status|title }} · {{ run.started_at.strftime('%b %d, %Y %H:%M UTC') }}
+            </option>
+          {% endfor %}
+        </select>
+        <button class="btn btn-outline-primary" type="submit">Open run</button>
+      </div>
+    </form>
+
+    {% if selected_run %}
+      <section class="surface-card research-run-card mb-4" aria-labelledby="run-title">
+        <div class="section-heading">
+          <div>
+            <span class="eyebrow">Run #{{ selected_run.id }}</span>
+            <h2 class="h4 mt-2 mb-1" id="run-title">{{ selected_run.dataset_version }}</h2>
+            <p class="text-secondary mb-0">Model: <code>{{ selected_run.model_identifier }}</code>{% if selected_run.embedding_model_identifier %} · Embeddings: <code>{{ selected_run.embedding_model_identifier }}</code>{% endif %}</p>
+          </div>
+          <span class="badge research-status research-status-{{ selected_run.status }}">{{ selected_run.status|title }}</span>
+        </div>
+        <div class="research-run-meta">
+          <span>Started {{ selected_run.started_at.strftime('%b %d, %Y %H:%M UTC') }}</span>
+          <span>Dataset SHA-256 <code>{{ selected_run.dataset_sha256[:16] }}…</code></span>
+          <span>{{ selected_run.completed_questions }} / {{ selected_run.total_questions }} paired questions completed</span>
+          <span>One-time model access check: {{ '%.1f ms'|format(selected_run.model_verification_latency_ms) if selected_run.model_verification_latency_ms is not none else 'Unavailable' }} (excluded from response latencies)</span>
+        </div>
+        <div class="progress mt-3" role="progressbar" aria-label="Completed paired questions" aria-valuemin="0" aria-valuemax="{{ selected_run.total_questions }}" aria-valuenow="{{ selected_run.completed_questions }}">
+          <div class="progress-bar" style="width: {{ (selected_run.completed_questions * 100 / selected_run.total_questions) if selected_run.total_questions else 0 }}%"></div>
+        </div>
+        <div class="d-flex flex-wrap align-items-center gap-2 mt-3">
+          <a class="btn btn-sm btn-primary" href="{{ url_for('research.detail', run_id=selected_run.id) }}">Inspect question results</a>
+          <span class="small text-secondary">Run experiments explicitly with the local CLI. The dashboard never launches paid model calls.</span>
+        </div>
+      </section>
+
+      <section class="row g-3 mb-4" aria-label="Evaluation run counts">
+        {% for condition, label in [('baseline', 'Baseline LLM'), ('rag', 'RAG-enhanced LLM')] %}
+          {% set item = summary.conditions[condition] %}
+          <div class="col-12 col-md-6">
+            <article class="surface-card condition-card h-100">
+              <span class="eyebrow">{{ label }}</span>
+              <div class="condition-counts mt-2">
+                <span><strong>{{ item.attempted }}</strong><small>attempted</small></span>
+                <span><strong>{{ item.successful }}</strong><small>successful</small></span>
+                <span><strong>{{ item.failed }}</strong><small>failed</small></span>
+                <span><strong>{{ item.reviewed }}</strong><small>human reviewed</small></span>
+              </div>
+            </article>
+          </div>
+        {% endfor %}
+      </section>
+
+      <section class="surface-card mb-4" aria-labelledby="quality-title">
+        <div class="section-heading">
+          <div>
+            <span class="eyebrow">Human review only</span>
+            <h2 class="h4 mt-2 mb-1" id="quality-title">Answer quality scores</h2>
+            <p class="text-secondary small mb-0">Mean scores on a 1–5 rubric. Counts under each condition show reviewed answer samples.</p>
+          </div>
+        </div>
+        <div class="research-chart-wrap"><canvas id="qualityChart" role="img" aria-label="Mean correctness, relevance, and completeness scores by condition"></canvas></div>
+        <div class="research-metric-table-wrap">
+          <table class="table table-sm align-middle research-metric-table">
+            <caption class="visually-hidden">Human-reviewed score means and sample counts</caption>
+            <thead><tr><th scope="col">Metric</th><th scope="col">Baseline mean (n)</th><th scope="col">RAG mean (n)</th><th scope="col">Paired RAG − baseline</th></tr></thead>
+            <tbody>
+              {% for field, label in [('correctness_score', 'Correctness'), ('relevance_score', 'Relevance'), ('completeness_score', 'Completeness')] %}
+                {% set base = summary.conditions.baseline.metrics[field] %}{% set rag = summary.conditions.rag.metrics[field] %}{% set paired = summary.paired_comparisons[field] %}
+                <tr><th scope="row">{{ label }}</th><td>{{ '%.2f'|format(base.mean) if base.mean is not none else 'Unavailable' }} ({{ base.n }})</td><td>{{ '%.2f'|format(rag.mean) if rag.mean is not none else 'Unavailable' }} ({{ rag.n }})</td><td>{% if paired.mean_rag_minus_baseline is not none %}{{ '%+.2f'|format(paired.mean_rag_minus_baseline) }} · n={{ paired.n }}{% if paired.ci95 %}<br><small>95% paired bootstrap CI [{{ '%.2f'|format(paired.ci95[0]) }}, {{ '%.2f'|format(paired.ci95[1]) }}]</small>{% endif %}{% else %}Unavailable{% endif %}</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <p class="research-explainer mb-0">The paired interval resamples question-level differences and is descriptive. It is not a significance test or proof that RAG improves future answers.</p>
+      </section>
+
+      <section class="row g-3 mb-4">
+        <div class="col-12 col-lg-6">
+          <article class="surface-card h-100">
+            <h2 class="h5">RAG context groundedness</h2>
+            <p class="research-explainer">Human score for factual claims supported by retrieved passages. Baseline has no retrieved context, so its groundedness is N/A.</p>
+            <div class="research-chart-wrap research-chart-small"><canvas id="groundednessChart" role="img" aria-label="RAG context groundedness score"></canvas></div>
+            {% set ground = summary.conditions.rag.metrics.groundedness_score %}
+            <p class="small text-secondary mb-0">RAG mean: {{ '%.2f'|format(ground.mean) if ground.mean is not none else 'Unavailable' }} / 5 (n={{ ground.n }})</p>
+          </article>
+        </div>
+        <div class="col-12 col-lg-6">
+          <article class="surface-card h-100">
+            <h2 class="h5">Unsupported-claim rate</h2>
+            <p class="research-explainer">Pooled unsupported factual claims divided by all manually evaluated factual claims. Definitions are the same for both conditions.</p>
+            <div class="research-chart-wrap research-chart-small"><canvas id="unsupportedChart" role="img" aria-label="Unsupported factual claim rate by condition"></canvas></div>
+            <div class="small text-secondary">Baseline: {{ summary.conditions.baseline.unsupported_claims.unsupported_claims }} / {{ summary.conditions.baseline.unsupported_claims.total_claims }} · RAG: {{ summary.conditions.rag.unsupported_claims.unsupported_claims }} / {{ summary.conditions.rag.unsupported_claims.total_claims }}</div>
+          </article>
+        </div>
+        <div class="col-12 col-lg-6">
+          <article class="surface-card h-100">
+            <h2 class="h5">Citation identifier validity</h2>
+            <p class="research-explainer">Automatic check that emitted source labels map to retrieved records. No citation is N/A; semantic support is reviewed separately.</p>
+            <div class="research-chart-wrap research-chart-small"><canvas id="citationValidityChart" role="img" aria-label="Valid citation identifier percentage by condition"></canvas></div>
+            <p class="small fw-semibold mt-3 mb-1">Human-reviewed semantic support (1–5)</p>
+            <div class="research-chart-wrap research-chart-tiny"><canvas id="citationSupportChart" role="img" aria-label="Human-reviewed RAG citation support score"></canvas></div>
+          </article>
+        </div>
+        <div class="col-12 col-lg-6">
+          <article class="surface-card h-100">
+            <h2 class="h5">Response latency</h2>
+            <p class="research-explainer">Total wall-clock request time in milliseconds, including retrieval for RAG. p95 appears only with at least 20 successful responses.</p>
+            <div class="research-chart-wrap research-chart-small"><canvas id="latencyChart" role="img" aria-label="Mean, median, and p95 response latency in milliseconds by condition"></canvas></div>
+          </article>
+        </div>
+      </section>
+
+      {% set failures = selected_run.results|selectattr('status', 'equalto', 'failed')|list %}
+      <section class="surface-card mb-4" aria-labelledby="failure-title">
+        <div class="section-heading mb-0">
+          <div><span class="eyebrow">Request outcomes</span><h2 class="h5 mt-2 mb-0" id="failure-title">Failures and missing measures</h2></div>
+          <span class="badge text-bg-secondary">{{ failures|length }} failed</span>
+        </div>
+        {% if failures %}
+          <ul class="evaluation-failure-list mt-3 mb-0">
+            {% for result in failures %}<li><strong>{{ result.question_id }} · {{ result.condition|title }}:</strong> {{ result.error_message or 'Request failed.' }}</li>{% endfor %}
+          </ul>
+        {% else %}<p class="small text-secondary mt-3 mb-0">No failed requests were recorded in this run.</p>{% endif %}
+        <p class="small text-secondary mt-2 mb-0">Missing manual scores, provider token usage, or cost are shown as unavailable and are not imputed.</p>
+      </section>
+
+      <script nonce="{{ csp_nonce }}" type="application/json" id="evaluation-chart-data">{{ chart_data|tojson }}</script>
+    {% endif %}
+  {% else %}
+    <section class="surface-card empty-state research-empty-state">
+      <span class="empty-state-mark" aria-hidden="true">R&amp;D</span>
+      <h2 class="h4">No evaluation runs saved</h2>
+      <p>Validate a 25–30 question dataset against the designated PDF corpus, then run the explicit evaluation command. This page will show only results saved by that run.</p>
+      <code>flask --app run.py validate-evaluation-dataset --dataset path/to/dataset.json</code>
+    </section>
+  {% endif %}
+{% endblock %}

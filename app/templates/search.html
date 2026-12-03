@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+
+{% block title %}Semantic search · EduTech{% endblock %}
+
+{% block content %}
+  <header class="page-heading mb-4">
+    <span class="eyebrow">Search your study materials</span>
+    <h1 class="h2 mt-2 mb-1">Semantic search</h1>
+    <p class="text-secondary mb-0">Find relevant passages in your processed PDFs. Results include source pages; this phase does not generate AI answers.</p>
+  </header>
+
+  <section class="surface-card search-card mb-4">
+    <form method="post" data-loading-form>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label for="search-query" class="form-label fw-semibold">What are you studying?</label>
+      <div class="input-group input-group-lg">
+        <input id="search-query" name="query" type="search" class="form-control"
+               value="{{ query }}" maxlength="2000" required
+               placeholder="For example: How does photosynthesis convert light into chemical energy?">
+        <button class="btn btn-primary" type="submit" data-loading-text="Searching…">Search PDFs</button>
+      </div>
+      <p class="form-text mb-0 mt-2">Your PDFs are indexed only in your private student collection.</p>
+    </form>
+  </section>
+
+  {% if results is not none %}
+    <section aria-labelledby="results-heading">
+      <div class="section-heading">
+        <div>
+          <span class="eyebrow">Your indexed documents</span>
+          <h2 class="h4 mt-2 mb-0" id="results-heading">Relevant passages</h2>
+        </div>
+        <span class="text-secondary small">Cosine similarity</span>
+      </div>
+      {% if results %}
+        <div class="search-results">
+          {% for result in results %}
+            <article class="surface-card search-result-card">
+              <div class="search-result-heading">
+                <div>
+                  <span class="eyebrow">{{ result.document_filename }}</span>
+                  <h3 class="h6 mt-1 mb-0">
+                    {% if result.start_page == result.end_page %}
+                      Page {{ result.start_page }}
+                    {% else %}
+                      Pages {{ result.start_page }}–{{ result.end_page }}
+                    {% endif %}
+                  </h3>
+                </div>
+                <span class="similarity-score">{{ '%.3f'|format(result.cosine_similarity) }}</span>
+              </div>
+              <p class="search-result-text mb-2">{{ result.chunk_text }}</p>
+              <div class="search-result-footer">
+                <span>Model: {{ result.model_identifier }}</span>
+                <a href="{{ url_for('documents.preview', document_id=result.document_id, page=result.start_page) }}">Open source page</a>
+              </div>
+            </article>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="surface-card empty-state search-empty-state">
+          <span class="empty-state-mark" aria-hidden="true">⌕</span>
+          <h3 class="h5">No relevant passages found</h3>
+          <p class="mb-3">Try another phrase, or upload and index a processed PDF first.</p>
+          <a class="btn btn-sm btn-primary" href="{{ url_for('documents.index') }}">Manage documents</a>
+        </div>
+      {% endif %}
+    </section>
+  {% endif %}
+{% endblock %}

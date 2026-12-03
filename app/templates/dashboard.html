@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard | EduTech{% endblock %}
+
+{% block content %}
+  <section class="dashboard-heading d-flex flex-column flex-lg-row align-items-lg-end justify-content-between gap-3 mb-4">
+    <div>
+      <span class="eyebrow">Your learning space</span>
+      <h1 class="display-6 fw-bold mt-2">Welcome, {{ current_user.full_name }}.</h1>
+      <p class="text-secondary mb-0">Your course materials and study sessions, together in one place.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <a class="btn btn-outline-primary" href="{{ url_for('documents.index') }}">Upload a PDF</a>
+      <a class="btn btn-primary" href="{{ url_for('chat.index') }}">Start a new chat</a>
+    </div>
+  </section>
+
+  <section class="row g-3 mb-4" aria-label="Workspace statistics">
+    <div class="col-12 col-sm-6 col-xl-4">
+      <article class="stat-card h-100" data-testid="stat-documents">
+        <span class="stat-label">Documents</span>
+        <strong class="stat-value">{{ document_count }}</strong>
+        <span class="stat-note">in your library</span>
+      </article>
+    </div>
+    <div class="col-12 col-sm-6 col-xl-4">
+      <article class="stat-card h-100" data-testid="stat-conversations">
+        <span class="stat-label">Conversations</span>
+        <strong class="stat-value">{{ conversation_count }}</strong>
+        <span class="stat-note">saved for later</span>
+      </article>
+    </div>
+    <div class="col-12 col-sm-6 col-xl-4">
+      <article class="stat-card h-100" data-testid="stat-messages">
+        <span class="stat-label">Messages</span>
+        <strong class="stat-value">{{ message_count }}</strong>
+        <span class="stat-note">across your conversations</span>
+      </article>
+    </div>
+  </section>
+
+  <section class="row g-4">
+    <div class="col-12 col-lg-6">
+      <article class="surface-card h-100">
+        <div class="section-heading">
+          <div>
+            <span class="eyebrow">Study materials</span>
+            <h2 class="h4 mt-2 mb-0">Recent documents</h2>
+          </div>
+          <a class="btn btn-sm btn-outline-primary" href="{{ url_for('documents.index') }}">View library</a>
+        </div>
+        {% if recent_documents %}
+          <ul class="activity-list">
+            {% for document in recent_documents %}
+              <li>
+                <span class="activity-icon" aria-hidden="true">PDF</span>
+                <div class="activity-copy">
+                  <strong>{{ document.original_filename }}</strong>
+                  <span>
+                    {{ document.processing_status|title }}
+                    {% if document.processing_status == 'completed' %} · Search {{ document.indexing_status }}{% endif %}
+                    {% if document.page_count %} · {{ document.page_count }} pages{% endif %}
+                  </span>
+                </div>
+                <time class="activity-date" datetime="{{ document.upload_date.isoformat() }}">
+                  {{ document.upload_date.strftime('%b %d, %Y') }}
+                </time>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <div class="empty-state">
+            <span class="empty-state-mark" aria-hidden="true">＋</span>
+            <h3 class="h6">Your library is ready when you are</h3>
+            <p class="mb-3">Upload your first textbook or set of lecture notes to build your study library.</p>
+            <a class="btn btn-sm btn-primary" href="{{ url_for('documents.index') }}">Upload a PDF</a>
+          </div>
+        {% endif %}
+      </article>
+    </div>
+    <div class="col-12 col-lg-6">
+      <article class="surface-card h-100">
+        <div class="section-heading">
+          <div>
+            <span class="eyebrow">Your study sessions</span>
+            <h2 class="h4 mt-2 mb-0">Recent conversations</h2>
+          </div>
+          <a class="btn btn-sm btn-outline-primary" href="{{ url_for('chat.index') }}">Open AI chat</a>
+        </div>
+        {% if recent_conversations %}
+          <ul class="activity-list">
+            {% for conversation in recent_conversations %}
+              <li>
+                <span class="activity-icon activity-icon-chat" aria-hidden="true">AI</span>
+                <div class="activity-copy">
+                  <a class="activity-title" href="{{ url_for('chat.index', conversation_id=conversation.id) }}">
+                    {{ conversation.title }}
+                  </a>
+                  <span>Saved conversation</span>
+                </div>
+                <time class="activity-date" datetime="{{ conversation.updated_at.isoformat() }}">
+                  {{ conversation.updated_at.strftime('%b %d, %Y') }}
+                </time>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <div class="empty-state">
+            <span class="empty-state-mark" aria-hidden="true">✦</span>
+            <h3 class="h6">A fresh page for your questions</h3>
+            <p class="mb-3">Ask a question about your uploaded course materials to start your first study session.</p>
+            <a class="btn btn-sm btn-primary" href="{{ url_for('chat.index') }}">Start a new chat</a>
+          </div>
+        {% endif %}
+      </article>
+    </div>
+  </section>
+{% endblock %}

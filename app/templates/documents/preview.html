@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+
+{% block title %}Text preview · {{ document.original_filename }} · EduTech{% endblock %}
+
+{% block content %}
+  <header class="page-heading d-flex flex-column flex-md-row align-items-md-end justify-content-between gap-3 mb-4">
+    <div>
+      <span class="eyebrow">Extracted PDF text</span>
+      <h1 class="h2 mt-2 mb-1">{{ document.original_filename }}</h1>
+      <p class="text-secondary mb-0">Page {{ page_number }} of {{ page_count }}</p>
+    </div>
+    <a class="btn btn-outline-primary" href="{{ url_for('documents.index') }}">Back to documents</a>
+  </header>
+
+  <article class="surface-card preview-card">
+    <div class="preview-toolbar">
+      <span class="badge bg-light text-dark border">Page {{ page_number }}</span>
+      <nav class="d-flex gap-2" aria-label="Preview pages">
+        {% if page_number > 1 %}
+          <a class="btn btn-sm btn-outline-primary" href="{{ url_for('documents.preview', document_id=document.id, page=page_number - 1) }}">Previous page</a>
+        {% endif %}
+        {% if page_number < page_count %}
+          <a class="btn btn-sm btn-outline-primary" href="{{ url_for('documents.preview', document_id=document.id, page=page_number + 1) }}">Next page</a>
+        {% endif %}
+      </nav>
+    </div>
+    {% if page_text %}
+      <pre class="extracted-text">{{ page_text }}</pre>
+    {% else %}
+      <div class="empty-state py-5">
+        <h2 class="h6">No selectable text on this page</h2>
+        <p class="mb-0">If the page is scanned, OCR is needed to extract its contents.</p>
+      </div>
+    {% endif %}
+    {% if truncated %}
+      <p class="preview-limit-note mb-0">This page is long, so the preview shows only its first {{ page_text|length }} characters.</p>
+    {% endif %}
+  </article>
+{% endblock %}
